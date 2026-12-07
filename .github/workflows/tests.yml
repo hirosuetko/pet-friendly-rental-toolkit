@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Quota Governor unit tests
+        working-directory: governor
+        run: python -m unittest -v test_quota_governor
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Simulator engine syntax
+        run: node --check simulator/engine.js
+
+      - name: Verification harness still flags the known-bad sample
+        # examples/sample-case.json intentionally contains wrong
+        # proposed figures; the checker must keep flagging them.
+        run: |
+          node examples/verify.js examples/sample-case.json > /tmp/verify.txt 2>&1 || true
+          grep -q "RESULT: FLAG" /tmp/verify.txt

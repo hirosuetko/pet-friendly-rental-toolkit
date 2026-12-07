@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pet-Friendly Rental — Basic Yield &amp; Restoration-Risk Simulator</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         margin: 0; padding: 24px; line-height: 1.55; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.45rem; margin-bottom: 0.2em; }
+  h2 { font-size: 1.1rem; margin-top: 1.6em; }
+  .sub { opacity: 0.75; margin-top: 0; }
+  fieldset { border: 1px solid #8886; border-radius: 8px; margin: 16px 0; }
+  legend { font-weight: 600; padding: 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 18px; }
+  label { display: block; font-size: 0.9rem; }
+  label .jp { opacity: 0.65; font-size: 0.82rem; }
+  input, select { width: 100%; box-sizing: border-box; padding: 7px 8px; margin-top: 3px;
+                  border: 1px solid #8888; border-radius: 6px; font-size: 1rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  th, td { border-bottom: 1px solid #8885; padding: 7px 8px; text-align: left; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .verdict { font-weight: 700; }
+  .note { font-size: 0.85rem; opacity: 0.75; }
+  .err { color: #c0392b; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pet-Friendly Rental — Basic Yield &amp; Restoration-Risk Simulator</h1>
+  <p class="sub">ペット可戸建賃貸 利回り・原状回復リスク簡易試算ツール（簡略版）<br>
+  A simplified, open version of the basic estimation engine behind a commercial
+  condition-design toolkit for landlords in Japan who rent detached houses to
+  tenants with pets. All assumptions are visible in <code>engine.js</code>.</p>
+
+  <form id="sim-form">
+    <fieldset>
+      <legend>Property &amp; rent <span class="jp">／ 物件・賃料</span></legend>
+      <div class="grid">
+        <label>Property price (¥) <span class="jp">物件価格</span>
+          <input type="number" id="propertyPrice" value="20000000" min="0" step="100000"></label>
+        <label>Monthly rent — base (¥) <span class="jp">月額賃料（ペット不可相場）</span>
+          <input type="number" id="monthlyRent" value="150000" min="0" step="1000"></label>
+        <label>Deposit (months of rent) <span class="jp">敷金（か月）</span>
+          <input type="number" id="depositMonths" value="2" min="0" step="0.5"></label>
+        <label>Key money (months of rent) <span class="jp">礼金（か月）</span>
+          <input type="number" id="keyMoneyMonths" value="1" min="0" step="0.5"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Pet profile <span class="jp">／ ペット条件</span></legend>
+      <div class="grid">
+        <label>Pet type <span class="jp">種類</span>
+          <select id="petType">
+            <option value="dog" selected>Dog 犬</option>
+            <option value="cat">Cat 猫</option>
+            <option value="other">Other その他</option>
+          </select></label>
+        <label>Size class <span class="jp">サイズ</span>
+          <select id="petSize">
+            <option value="small">Small 小型 (~10 kg)</option>
+            <option value="medium" selected>Medium 中型 (10–25 kg)</option>
+            <option value="large">Large 大型 (25 kg~)</option>
+          </select></label>
+        <label>Number of pets <span class="jp">頭数</span>
+          <input type="number" id="petCount" value="2" min="1" step="1"></label>
+        <label>Kept indoors <span class="jp">室内飼い</span>
+          <select id="indoorKeeping">
+            <option value="yes" selected>Yes はい</option>
+            <option value="no">No いいえ</option>
+          </select></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Risk &amp; horizon <span class="jp">／ リスク・期間の前提</span></legend>
+      <div class="grid">
+        <label>Expected restoration cost (¥) <span class="jp">想定原状回復費</span>
+          <input type="number" id="expectedRestorationCost" value="250000" min="0" step="10000"></label>
+        <label>Extra deposit for the pet (months) <span class="jp">ペット追加敷金（か月）</span>
+          <input type="number" id="extraDepositMonths" value="1" min="0" step="0.5"></label>
+        <label>Expected tenancy (years) <span class="jp">想定入居年数</span>
+          <input type="number" id="expectedTenancyYears" value="2" min="0.5" step="0.5"></label>
+        <label>Expected vacancy if pets refused (months) <span class="jp">ペット不可にした場合の想定空室（か月）</span>
+          <input type="number" id="expectedVacancyMonths" value="2" min="0" step="0.5"></label>
+      </div>
+    </fieldset>
+  </form>
+
+  <h2>Results <span class="jp">／ 試算結果</span></h2>
+  <p id="error" class="err" hidden></p>
+  <table>
+    <tbody id="results">
+      <tr><th>Gross yield (annual rent / price) <span class="jp">表面利回り</span></th><td class="num" id="r-yield">–</td></tr>
+      <tr><th>Suggested pet premium rate <span class="jp">ペット条件プレミアム率（目安）</span></th><td class="num" id="r-rate">–</td></tr>
+      <tr><th>Premium (monthly / annual) <span class="jp">プレミアム額</span></th><td class="num" id="r-premium">–</td></tr>
+      <tr><th>Rent with premium <span class="jp">プレミアム込み賃料</span></th><td class="num" id="r-rent">–</td></tr>
+      <tr><th>Premium collected over tenancy <span class="jp">入居期間のプレミアム累計</span></th><td class="num" id="r-premium-total">–</td></tr>
+      <tr><th>Extra deposit held <span class="jp">追加敷金</span></th><td class="num" id="r-extra-deposit">–</td></tr>
+      <tr><th>Cover vs. expected restoration cost <span class="jp">原状回復費へのカバー率</span></th><td class="num" id="r-cover">–</td></tr>
+      <tr><th>Restoration-risk verdict <span class="jp">リスク判定</span></th><td class="num verdict" id="r-verdict">–</td></tr>
+      <tr><th>Vacancy loss avoided <span class="jp">回避できる空室損失</span></th><td class="num" id="r-vacancy">–</td></tr>
+      <tr><th>Net position (premium + vacancy avoided − restoration) <span class="jp">収支ポジション</span></th><td class="num" id="r-net">–</td></tr>
+    </tbody>
+  </table>
+
+  <p class="note">
+    How to read this: the premium rates by size class (small 3% / medium 5% /
+    large 8%, +1% per additional pet, +1% if kept indoors) are illustrative
+    starting points, not market statistics. The point of the model is the
+    structure — compare what the pet conditions bring in (premium over the
+    tenancy + extra deposit) against the expected restoration cost, and count
+    the vacancy loss you avoid by saying yes. The commercial toolkit derives
+    its numbers from local market comparables and a line-item cost build-up
+    instead of fixed rates.
+  </p>
+  <p class="note">
+    A commercial version of this toolkit is available in Japanese.
+    MIT License — see the repository root.
+  </p>
+</main>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  var yen = function (n) { return "¥" + Math.round(n).toLocaleString("en-US"); };
+  var num = function (id) { return parseFloat(document.getElementById(id).value) || 0; };
+
+  function render() {
+    var err = document.getElementById("error");
+    try {
+      var r = window.RentalSimulator.computeSimulation({
+        propertyPrice: num("propertyPrice"),
+        monthlyRent: num("monthlyRent"),
+        depositMonths: num("depositMonths"),
+        keyMoneyMonths: num("keyMoneyMonths"),
+        petType: document.getElementById("petType").value,
+        petSize: document.getElementById("petSize").value,
+        petCount: Math.max(1, Math.floor(num("petCount"))),
+        indoorKeeping: document.getElementById("indoorKeeping").value === "yes",
+        expectedRestorationCost: num("expectedRestorationCost"),
+        extraDepositMonths: num("extraDepositMonths"),
+        expectedTenancyYears: num("expectedTenancyYears"),
+        expectedVacancyMonths: num("expectedVacancyMonths")
+      });
+      err.hidden = true;
+      document.getElementById("r-yield").textContent = r.grossYieldPct.toFixed(2) + " %";
+      document.getElementById("r-rate").textContent = r.premiumRatePct.toFixed(1) + " %";
+      document.getElementById("r-premium").textContent = yen(r.premiumMonthly) + " / " + yen(r.premiumAnnual);
+      document.getElementById("r-rent").textContent = yen(r.rentWithPremium);
+      document.getElementById("r-premium-total").textContent = yen(r.premiumOverTenancy);
+      document.getElementById("r-extra-deposit").textContent = yen(r.extraDeposit);
+      document.getElementById("r-cover").textContent =
+        (isFinite(r.coverageRatio) ? r.coverageRatio.toFixed(2) + "×" : "—") +
+        " (" + yen(r.totalCover) + " vs " + yen(num("expectedRestorationCost")) + ")";
+      document.getElementById("r-verdict").textContent = r.coverageVerdict;
+      document.getElementById("r-vacancy").textContent = yen(r.vacancyLossAvoided);
+      document.getElementById("r-net").textContent = yen(r.netPosition);
+    } catch (e) {
+      err.textContent = "Input error: " + e.message;
+      err.hidden = false;
+    }
+  }
+
+  document.getElementById("sim-form").addEventListener("input", render);
+  render();
+})();
+</script>
+</body>
+</html>
