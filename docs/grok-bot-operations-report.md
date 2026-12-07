@@ -38,7 +38,7 @@ multi-turn, state-heavy work.
 | Nov 17 | Migration project starts: inventory of ~84 scheduled jobs; Grok Bot routines designed and compressed to 15–20 |
 | Nov 24, 13:00 | Hybrid operation goes live: Grok Bot = orchestrator and sole write hub; Claude = read & alert; Gemini = public-information watch |
 | Nov 24–27 | Pool approached its limit under orchestrator load (97.6% of the weekly limit by Nov 27 morning, $0 extra credit remaining) |
-| Nov 27 | 10:02–10:43 JST: all Grok Bot routines paused on my instruction; orchestrator role migrated to Claude; Grok subscription cancelled (still within its paid validity period and in use for evaluation) |
+| Nov 27 | 10:02–10:43 JST: all Grok Bot routines paused on my instruction; orchestrator role migrated to Claude; Grok subscription not renewed (access continues through its paid validity period and remains in use for evaluation) |
 
 ## Why Grok Bot was chosen for the hub role
 
